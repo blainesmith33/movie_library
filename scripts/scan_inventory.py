@@ -17,6 +17,7 @@ from library_common import (
     EDITION_RE, INVENTORY_FIELDS, MEDIA_EXTENSIONS, METADATA_EXTENSIONS,
     PART_RE, SUBTITLE_EXTENSIONS, atomic_csv, atomic_json, inventory_id,
     is_extra, is_pruned_dir, movie_root, parsed_title_year, repo_root, state_db,
+    title_key,
 )
 
 
@@ -83,7 +84,8 @@ def enumerate_source(root: Path, db: sqlite3.Connection) -> tuple[int, int, list
         if folder_media[path.parent] > 1:
             parts.append(f"{folder_media[path.parent]} media files in folder")
         old = db.execute("SELECT size_bytes,mtime_ns,probe_status FROM media WHERE rel_path=?", (rel_s,)).fetchone()
-        unchanged = old and old[0] == info.st_size and old[1] == info.st_mtime_ns and old[2] == "ok"
+        unchanged = old and old[0] == info.st_size and old[1] == info.st_mtime_ns and old[2] in {"ok", "error"}
+        next_status = old[2] if unchanged else "pending"
         db.execute("""
             INSERT INTO media(rel_path,size_bytes,mtime_ns,device,inode,title,year,
               original_folder,original_filename,edition,multipart,subtitles,metadata,probe_status)
@@ -94,14 +96,14 @@ def enumerate_source(root: Path, db: sqlite3.Connection) -> tuple[int, int, list
               original_folder=excluded.original_folder,original_filename=excluded.original_filename,
               edition=excluded.edition,multipart=excluded.multipart,subtitles=excluded.subtitles,
               metadata=excluded.metadata,probe_status=excluded.probe_status,
-              probe_json=CASE WHEN excluded.probe_status='ok' THEN media.probe_json ELSE NULL END,
-              probe_error=CASE WHEN excluded.probe_status='ok' THEN media.probe_error ELSE NULL END,
+              probe_json=CASE WHEN excluded.probe_status IN ('ok','error') THEN media.probe_json ELSE NULL END,
+              probe_error=CASE WHEN excluded.probe_status IN ('ok','error') THEN media.probe_error ELSE NULL END,
               updated_at=CURRENT_TIMESTAMP
         """, (
             rel_s, info.st_size, info.st_mtime_ns, info.st_dev, info.st_ino,
             title, year, rel.parent.as_posix() if rel.parent.as_posix() != "." else "",
             rel.name, edition, "; ".join(parts), ";".join(subs), ";".join(metadata),
-            "ok" if unchanged else "pending",
+            next_status,
         ))
     if present:
         placeholders = ",".join("?" for _ in present)
@@ -113,7 +115,7 @@ def enumerate_source(root: Path, db: sqlite3.Connection) -> tuple[int, int, list
 
 
 def run_probe(root: Path, db: sqlite3.Connection, limit: int | None) -> None:
-    query = "SELECT rel_path FROM media WHERE probe_status != 'ok' ORDER BY rel_path"
+    query = "SELECT rel_path FROM media WHERE probe_status = 'pending' ORDER BY rel_path"
     rows = db.execute(query).fetchall()
     if limit is not None:
         rows = rows[:limit]
@@ -157,27 +159,87 @@ def probe_fields(raw: str | None) -> tuple[str, str, str, str]:
     return fmt.get("format_name", ""), duration, resolution, video.get("codec_name", "")
 
 
+def multipart_base(title: str) -> str:
+    return PART_RE.sub(" ", title).strip(" ._-")
+
+
+def grouped_rows(db: sqlite3.Connection) -> list[list[sqlite3.Row]]:
+    """Group explicit parts while preserving distinct copies and encodes."""
+    rows = list(db.execute("SELECT * FROM media ORDER BY rel_path"))
+    consumed: set[str] = set()
+    groups: list[list[sqlite3.Row]] = []
+    local: dict[tuple[str, str, str], list[sqlite3.Row]] = defaultdict(list)
+    explicit_singletons: list[sqlite3.Row] = []
+    for row in rows:
+        match = PART_RE.search(Path(row["rel_path"]).stem)
+        if match:
+            key = (str(Path(row["rel_path"]).parent), title_key(multipart_base(row["title"] or "")), row["year"] or "")
+            local[key].append(row)
+    for members in local.values():
+        indexes = {PART_RE.search(Path(row["rel_path"]).stem).group(2) for row in members}
+        if len(members) > 1 and len(indexes) == len(members):
+            groups.append(sorted(members, key=lambda row: row["rel_path"]))
+            consumed.update(row["rel_path"] for row in members)
+        else:
+            explicit_singletons.extend(members)
+
+    # Join explicit parts stored in sibling folders only when year/base agree and
+    # each part number occurs once. Repeated complete sets remain distinct copies.
+    cross: dict[tuple[str, str], list[sqlite3.Row]] = defaultdict(list)
+    for row in explicit_singletons:
+        if row["rel_path"] not in consumed:
+            cross[(title_key(multipart_base(row["title"] or "")), row["year"] or "")].append(row)
+    for members in cross.values():
+        indexes = [PART_RE.search(Path(row["rel_path"]).stem).group(2) for row in members]
+        if len(members) > 1 and len(set(indexes)) == len(members):
+            groups.append(sorted(members, key=lambda row: row["rel_path"]))
+            consumed.update(row["rel_path"] for row in members)
+
+    # A DVD VIDEO_TS structure represents one movie, not one record per VOB.
+    dvd: dict[str, list[sqlite3.Row]] = defaultdict(list)
+    for row in rows:
+        rel = Path(row["rel_path"])
+        lowered = [part.casefold() for part in rel.parts]
+        if row["rel_path"] not in consumed and "video_ts" in lowered:
+            index = lowered.index("video_ts")
+            dvd[Path(*rel.parts[:index]).as_posix()].append(row)
+    for members in dvd.values():
+        groups.append(sorted(members, key=lambda row: row["rel_path"]))
+        consumed.update(row["rel_path"] for row in members)
+
+    groups.extend([[row] for row in rows if row["rel_path"] not in consumed])
+    return sorted(groups, key=lambda members: members[0]["rel_path"])
+
+
 def export(root: Path, db: sqlite3.Connection, candidate_count: int, candidate_bytes: int, excluded: list[str]) -> None:
     out = []
-    for row in db.execute("SELECT * FROM media ORDER BY rel_path"):
-        fmt, runtime, resolution, codec = probe_fields(row["probe_json"])
-        has_identity = bool(row["title"] and row["year"])
+    for members in grouped_rows(db):
+        row = members[0]
+        paths = [member["rel_path"] for member in members]
+        details = [probe_fields(member["probe_json"]) for member in members]
+        formats = sorted({detail[0] or Path(member["rel_path"]).suffix.lstrip(".").casefold() for member, detail in zip(members, details)})
+        runtimes = [float(detail[1]) for detail in details if detail[1]]
+        resolutions = sorted({detail[2] for detail in details if detail[2]})
+        codecs = sorted({detail[3] for detail in details if detail[3]})
+        title = multipart_base(row["title"] or "") if len(members) > 1 else row["title"]
+        has_identity = bool(title and row["year"])
         out.append({
-            "inventory_id": inventory_id(row["rel_path"]),
-            "normalized_title": row["title"] or "",
+            "inventory_id": inventory_id("|".join(paths)),
+            "normalized_title": title or "",
             "release_year": row["year"] or "",
             "original_folder": row["original_folder"] or "",
             "original_filename": row["original_filename"],
             "primary_media_path": row["rel_path"],
-            "size_bytes": row["size_bytes"],
-            "format": fmt or Path(row["rel_path"]).suffix.lstrip(".").casefold(),
-            "runtime_minutes": runtime,
-            "resolution": resolution,
-            "video_codec": codec,
+            "additional_media_paths": ";".join(paths[1:]),
+            "size_bytes": sum(member["size_bytes"] for member in members),
+            "format": ";".join(formats),
+            "runtime_minutes": f"{sum(runtimes):.2f}" if runtimes else "",
+            "resolution": ";".join(resolutions),
+            "video_codec": ";".join(codecs),
             "edition_indicators": row["edition"] or "",
-            "multipart_disc_indicators": row["multipart"] or "",
-            "subtitle_paths": row["subtitles"] or "",
-            "local_metadata_paths": row["metadata"] or "",
+            "multipart_disc_indicators": "; ".join(filter(None, [member["multipart"] for member in members])),
+            "subtitle_paths": ";".join(filter(None, [member["subtitles"] for member in members])),
+            "local_metadata_paths": ";".join(filter(None, [member["metadata"] for member in members])),
             "identity_status": "probable" if has_identity else "unidentified",
             "identification_confidence": "path title and year parsed" if has_identity else "insufficient path evidence",
             "unresolved_ambiguity": "awaiting reputable metadata verification" if has_identity else "title or year missing",
@@ -186,7 +248,8 @@ def export(root: Path, db: sqlite3.Connection, candidate_count: int, candidate_b
     atomic_csv(repo_root() / "inventory/movie_inventory.csv", INVENTORY_FIELDS, out)
     atomic_json(repo_root() / "inventory/movie_inventory.json", out)
     errors = list(db.execute("SELECT rel_path,probe_error FROM media WHERE probe_status='error' ORDER BY rel_path"))
-    error_lines = [f"{row[0]}\t{row[1]}" for row in errors]
+    root_prefix = str(root) + os.sep
+    error_lines = [f"{row[0]}\t{(row[1] or '').replace(root_prefix, '${MOVIE_LIBRARY_ROOT}/')}" for row in errors]
     (repo_root() / "logs/scan_errors.log").write_text("\n".join(error_lines) + ("\n" if error_lines else ""), encoding="utf-8")
     stats = os.statvfs(root)
     source_stat = root.stat()
@@ -201,6 +264,8 @@ def export(root: Path, db: sqlite3.Connection, candidate_count: int, candidate_b
         "## Inventory results", "", f"- Probable primary media records: **{len(out):,}**",
         f"- Primary logical bytes: **{sum(int(row['size_bytes']) for row in out):,}**",
         f"- Pre-probe candidate files: **{candidate_count:,}** ({candidate_bytes:,} bytes)",
+        f"- Multipart/disc sets consolidated: **{sum(1 for row in out if row['additional_media_paths']):,}**",
+        f"- Companion media paths within those sets: **{candidate_count - len(out):,}**",
         f"- Header inspection successes: **{probe_successes:,}**",
         f"- Header inspection errors: **{len(errors):,}**", f"- Explicit extras excluded: **{len(excluded):,}**", "",
         "### Primary records by extension", "", "| Extension | Count |", "|---|---:|",

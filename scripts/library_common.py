@@ -25,6 +25,7 @@ EXTRA_RE = re.compile(
     re.IGNORECASE,
 )
 YEAR_RE = re.compile(r"^(?P<title>.+?)\s*[\[(](?P<year>18\d{2}|19\d{2}|20\d{2}|2100)[\])]", re.IGNORECASE)
+LOOSE_YEAR_RE = re.compile(r"^(?P<title>.+?)[ ._\-(\[]+(?P<year>18\d{2}|19\d{2}|20\d{2}|2100)(?:$|[ ._\-)\]])", re.IGNORECASE)
 PART_RE = re.compile(r"(?:^|[ ._\-])(cd|disc|disk|part|pt)[ ._\-]*([0-9]{1,2})(?:$|[ ._\-])", re.IGNORECASE)
 EDITION_RE = re.compile(
     r"\b(extended(?: edition| cut)?|director'?s cut|unrated|theatrical cut|final cut|special edition|remastered|criterion)\b",
@@ -34,6 +35,7 @@ EDITION_RE = re.compile(
 INVENTORY_FIELDS = [
     "inventory_id", "normalized_title", "release_year", "original_folder",
     "original_filename", "primary_media_path", "size_bytes", "format",
+    "additional_media_paths",
     "runtime_minutes", "resolution", "video_codec", "edition_indicators",
     "multipart_disc_indicators", "subtitle_paths", "local_metadata_paths",
     "identity_status", "identification_confidence", "unresolved_ambiguity",
@@ -85,17 +87,19 @@ def is_pruned_dir(name: str) -> bool:
 def is_extra(rel: Path) -> bool:
     if any(part.casefold() in EXTRA_DIRS for part in rel.parts[:-1]):
         return True
+    # A feature whose filename repeats its movie folder is not an interview
+    # extra merely because the actual movie title starts with "Interview".
+    if len(rel.parts) > 1 and rel.stem.casefold() == rel.parent.name.casefold():
+        return False
     return bool(EXTRA_RE.search(rel.stem))
 
 
 def parsed_title_year(rel: Path) -> tuple[str, str, str]:
-    candidates = []
+    candidates = [rel.stem]
     if len(rel.parts) > 1:
-        candidates.append(rel.parts[0])
-        candidates.append(rel.parent.name)
-    candidates.append(rel.stem)
+        candidates.extend([rel.parent.name, rel.parts[0]])
     for value in candidates:
-        match = YEAR_RE.match(value)
+        match = YEAR_RE.match(value) or LOOSE_YEAR_RE.match(value)
         if match:
             return clean_display_title(match.group("title")), match.group("year"), value
     return clean_display_title(rel.stem), "", candidates[0]
@@ -135,4 +139,3 @@ def atomic_json(path: Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     temp.replace(path)
-
