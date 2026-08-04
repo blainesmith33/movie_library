@@ -6,6 +6,7 @@
 - **Execution owner:** Local Codex
 - **Review owner:** ChatGPT and Blaine
 - **Media-operation authority:** Read-only analysis only
+- **Authoritative movie source:** `/run/media/deck/20_TB/media_library/movies/`
 - **Destructive approval:** Not granted
 
 ## Codex instruction
