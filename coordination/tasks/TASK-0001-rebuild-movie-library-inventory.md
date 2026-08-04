@@ -153,6 +153,38 @@ Only verified movies may enter the automatic rename proposal. Put every other ca
 
 Do not apply renames during TASK-0001.
 
+## Rich metadata enrichment
+
+Collect verified, source-attributed metadata for every reliably identified movie in the entire library.
+
+When available, record:
+
+- canonical and original titles;
+- release date and year;
+- synopsis and shorter plot summary;
+- genres;
+- directors;
+- writers;
+- ordered cast with character names;
+- runtime;
+- content/certification rating;
+- audience or critic ratings with provider and retrieval date;
+- countries of origin;
+- original language and available spoken languages;
+- studios or production companies;
+- collection, series, or franchise membership;
+- keywords or themes;
+- TMDb, IMDb, and other stable provider identifiers;
+- metadata provider, retrieval time, and match confidence.
+
+Keep factual local media properties separate from externally sourced descriptive metadata. Do not fabricate unavailable fields, and do not search for, expose, or commit provider credentials.
+
+Store normalized metadata in the Git repository during TASK-0001. Also produce a proposed sidecar-generation plan for later review.
+
+Do not embed metadata into MKV, MP4, or other media containers during TASK-0001. Do not write NFO, JSON, artwork, or other sidecars into the movie library during TASK-0001. Exact-duplicate analysis and the approved rename phase must precede any metadata-writing phase so original hashes remain authoritative and sidecar names match final movie paths.
+
+The later metadata-writing phase should prefer portable sidecars over modifying video containers unless a separate decision explicitly chooses embedded container metadata. The precise sidecar format must be documented against the playback or media-management system selected by the user.
+
 ## Drama-first discovery
 
 Create a recommendation layer using only movies confirmed to exist in the library.
@@ -176,9 +208,12 @@ Create and maintain:
 - `config/inventory_policy.md`
 - `config/duplicate_policy.md`
 - `config/naming_policy.md`
+- `config/metadata_policy.md`
 - `inventory/movie_inventory.csv`
 - `inventory/movie_inventory.json`
 - `inventory/movie_identity_verification.csv`
+- `inventory/movie_metadata.csv`
+- `inventory/movie_metadata.json`
 - `inventory/drama_catalog.csv`
 - `analysis/duplicate_candidates.csv`
 - `analysis/exact_duplicate_hashes.csv`
@@ -189,6 +224,8 @@ Create and maintain:
 - `plans/exact_duplicate_removal_plan.md`
 - `plans/proposed_rename_plan.csv`
 - `plans/proposed_rename_plan.md`
+- `plans/proposed_metadata_sidecars.csv`
+- `plans/proposed_metadata_sidecars.md`
 - `reports/scan_report.md`
 - `reports/drama_shortlist.md`
 - `logs/scan_errors.log`
