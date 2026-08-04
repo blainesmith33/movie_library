@@ -1,0 +1,20 @@
+inventory_id,primary_media_path,local_title,local_year,candidate_title,candidate_year,imdb_id,reason
+MOV-BBD2802DA254,88 Minutes (2008)/88 Minutes (2008).mp4,88 Minutes,2008,88 Minutes,2007,tt0411061,high title similarity 1.000; year differs
+MOV-D5C5B06BBEFD,Are You Here (2014)/Are You Here (2014).mp4,Are You Here,2014,Are You Here,2013,tt1545754,high title similarity 1.000; year differs
+MOV-FDC40109D43B,At_First_Sight_1998_PG-13 (1)/At_First_Sight_1998_PG-13.mkv,At First Sight,1998,At First Sight,1999,tt0132512,high title similarity 1.000; year differs
+MOV-82D72BA1038C,Cut Bank (2015)/Cut Bank (2015).mp4,Cut Bank,2015,Cut Bank,2014,tt1661820,high title similarity 1.000; year differs
+MOV-2C266B22632D,Damon Wayans - The Last Stand (1990)/Damon Wayans - The Last Stand (1990).mp4,Damon Wayans - The Last Stand,1990,Damon Wayans: The Last Stand?,1991,tt0331981,high title similarity 1.000; year differs
+MOV-9A2AA167AD71,Damon_Wayans_The_Last_Stand_1990_TV (1)/Damon_Wayans_The_Last_Stand_1990_TV.mp4,Damon Wayans The Last Stand,1990,Damon Wayans: The Last Stand?,1991,tt0331981,high title similarity 1.000; year differs
+MOV-A70C3F4E787A,Ex Machina (2015)/Ex Machina.mp4,Ex Machina,2015,Ex Machina,2014,tt0470752,high title similarity 1.000; year differs
+MOV-1DC2316CA6B2,Glass_House_The_2000_PG-13 (3)/Glass_House_The_2000_PG-13.mkv,Glass House The,2000,The Glass House,2001,tt0221218,high title similarity 1.000; year differs
+MOV-EFC75150030E,Kingsman - The Secret Service (2015)/Kingsman - The Secret Service (2015).mp4,Kingsman - The Secret Service,2015,Kingsman: The Secret Service,2014,tt2802144,high title similarity 1.000; year differs
+MOV-A856BDEC6D7D,Knife Fight (2013)/Knife Fight (2013).mkv,Knife Fight,2013,Knife Fight,2012,tt1931466,high title similarity 1.000; year differs
+MOV-9B156AFDF961,Knock Knock (2008)/Knock Knock (2008).mp4,Knock Knock,2008,Knock Knock,2007,tt0471011,high title similarity 1.000; year differs
+MOV-C6FA00D063D1,LadyHawk_1986_PG-13 (3)/LadyHawk_1986_PG-13.mkv,LadyHawk,1986,Ladyhawke,1985,tt0089457,high title similarity 0.941; year differs
+MOV-3C73F12AC747,"Place Beyond The Pines, The (2013)/Place Beyond The Pines, The (2013).mkv",The Place Beyond The Pines,2013,The Place Beyond the Pines,2012,tt1817273,high title similarity 1.000; year differs
+MOV-E8E5A9FFE952,Seventh Son (2015)/Seventh Son (2015).mkv,Seventh Son,2015,Seventh Son,2014,tt1121096,high title similarity 1.000; year differs
+MOV-C9CF2BF81700,Spring (2015)/Spring (2015).mp4,Spring,2015,Spring,2014,tt3395184,high title similarity 1.000; year differs
+MOV-9DC7B004129A,Strike (2007)/Strike (2007).mp4,Strike,2007,Strike,2006,tt0440978,high title similarity 1.000; year differs
+MOV-8DCD4698266D,Twilight_2_2009_PG-13/Twilight_2_2009_PG-13.mkv,Twilight 2,2009,Twilight,2008,tt1099212,high title similarity 0.941; year differs
+MOV-AA23CE183E05,Under the Skin (2014)/Under the Skin (2014).mkv,Under the Skin,2014,Under the Skin,2013,tt1441395,high title similarity 1.000; year differs
+MOV-B8D6605F950F,World Natural Heritage USA - Yellowstone National Park (2012)/World Natural Heritage USA - Yellowstone National Park (2012).mkv,World Natural Heritage USA - Yellowstone National Park,2012,World Natural Heritage USA: Yellowstone National Park,2013,tt12005454,high title similarity 1.000; year differs
