@@ -12,23 +12,22 @@ This task covers every movie in the library. Drama is the primary preference onl
 
 ## Source resolution
 
-Use exactly one accessible source root:
+Use this authoritative source root:
 
-- Direct XPS path: `/media/kimberly/20_TB/media_library/movies`
-- Steam Deck SSHFS alternative: `/home/deck/mnt/xps_drives/20_TB/media_library/movies`
+`/run/media/deck/20_TB/media_library/movies/`
 
-Prefer the direct XPS path when available. Never scan both paths as separate libraries.
+The 20 TB movie drive is directly attached to the Steam Deck for this task. Do not substitute the former XPS path or SSHFS mount, and do not scan any second location as another copy of the library.
 
 Before scanning, record:
 
-- selected source path;
-- local mount versus SSHFS;
+- the exact selected source path;
+- confirmation that it is a directly attached mount;
 - readability;
 - filesystem identity when available;
 - rough candidate-file count;
 - output repository path.
 
-If neither source is accessible, do not invent results. Complete safe repository scaffolding, mark the task `blocked-source-unavailable`, and report the blocker.
+If this exact source is unavailable, do not invent results or substitute another directory. Complete safe repository scaffolding, mark the task `blocked-source-unavailable`, and report the blocker.
 
 ## Authority boundary
 
