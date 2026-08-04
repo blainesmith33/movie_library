@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Movie inventory export",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["inventory_id", "primary_media_path", "size_bytes", "identity_status"],
+    "properties": {
+      "inventory_id": {"type": "string"},
+      "primary_media_path": {"type": "string"},
+      "size_bytes": {"type": "integer", "minimum": 0},
+      "identity_status": {
+        "enum": ["verified", "probable", "ambiguous", "unidentified", "mismatch suspected"]
+      }
+    },
+    "additionalProperties": true
+  }
+}
+
