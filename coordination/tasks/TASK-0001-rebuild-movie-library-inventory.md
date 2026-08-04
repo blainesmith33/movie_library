@@ -119,6 +119,51 @@ Do not remove anything. Produce a reviewed removal proposal and calculate physic
 
 Future approved removal must use recoverable quarantine first and require a separate approval before permanent deletion.
 
+### Mandatory checkpoint and resume behavior
+
+All long-running inventory, hashing, byte-comparison, metadata, and verification operations must be resumable. Do not run a monolithic multi-hour operation that loses all in-process progress when interrupted.
+
+For duplicate confirmation specifically:
+
+- replace monolithic whole-file `cmp` execution with a deterministic chunked byte-comparison implementation, or wrap comparison work so a durable completed-pair boundary is saved after every comparison;
+- support resuming within a large file pair by storing the last fully verified byte offset;
+- save an atomic checkpoint after every completed pair or duplicate group, and additionally after at most 60 seconds or 1 GiB of verified comparison work, whichever occurs first;
+- write checkpoints using temporary-file, flush/fsync, and atomic-rename semantics so interruption cannot leave a valid-looking partial checkpoint;
+- handle SIGINT and SIGTERM by saving the last fully verified boundary before exiting;
+- never mark the currently in-progress chunk, pair, or group complete until its result is durably recorded;
+- prevent concurrent analyzer instances from writing the same checkpoint;
+- expose clear `--resume`, checkpoint-path, checkpoint-interval, and checkpoint-byte-threshold options.
+
+The local checkpoint must include, at minimum:
+
+- checkpoint schema and analyzer version;
+- logical source-root identifier;
+- inventory/candidate-set fingerprint;
+- deterministic group and pair identifiers;
+- source-relative paths;
+- expected file sizes;
+- expected modification timestamps and other available identity fields;
+- expected SHA-256 values when already calculated;
+- last fully verified byte offset for an in-progress pair;
+- completed pair/group results;
+- cumulative verified bytes;
+- checkpoint timestamp;
+- errors and retry state.
+
+Store high-frequency machine-local checkpoint state under an ignored repository-local runtime directory such as `.runtime/duplicate-analysis/`. Do not commit high-frequency checkpoint churn or absolute machine-specific paths. Commit durable scripts, schemas, tests, policies, phase summaries, and final verified results.
+
+On resume:
+
+1. validate the source root and candidate-set fingerprint;
+2. revalidate file identities before skipping completed work;
+3. invalidate and repeat only comparisons whose inputs changed or whose state is incomplete;
+4. continue from the last fully verified byte boundary;
+5. preserve a corrupt or incompatible checkpoint for diagnosis and safely rebuild state rather than silently skipping work.
+
+Add automated fixture tests that intentionally interrupt and resume the analyzer, proving that completed work is not repeated, partial work is not marked complete, changed inputs are detected, and final results match an uninterrupted run.
+
+This checkpointing implementation is required before restarting the interrupted long-running duplicate-confirmation pass.
+
 ## Movie identity and naming normalization
 
 Verify and normalize the identity of every movie in the entire library, not only dramas.
