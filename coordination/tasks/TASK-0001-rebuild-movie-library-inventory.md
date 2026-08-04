@@ -185,6 +185,22 @@ Do not embed metadata into MKV, MP4, or other media containers during TASK-0001.
 
 The later metadata-writing phase should prefer portable sidecars over modifying video containers unless a separate decision explicitly chooses embedded container metadata. The precise sidecar format must be documented against the playback or media-management system selected by the user.
 
+### Provisional Jellyfin target
+
+Jellyfin is the user's probable future local media-server and browsing layer, but it is not yet a locked deployment decision.
+
+During TASK-0001:
+
+- keep the normalized catalog portable and provider-attributed;
+- evaluate the proposed naming and sidecar plan for Jellyfin compatibility;
+- include a Jellyfin-compatible `movie.nfo` mapping proposal where the metadata is verified;
+- preserve stable TMDb/IMDb identifiers needed for Jellyfin matching;
+- assume the initial intended use is local, offline-capable LAN browsing and streaming;
+- assume any future Jellyfin media mount should begin read-only;
+- do not install, configure, expose, or remotely publish a Jellyfin server;
+- do not write NFO files or artwork into the movie library;
+- do not make an irreversible choice solely for Jellyfin until the user confirms it as the final target.
+
 ## Drama-first discovery
 
 Create a recommendation layer using only movies confirmed to exist in the library.
