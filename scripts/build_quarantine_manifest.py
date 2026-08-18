@@ -19,6 +19,7 @@ CSV_FIELDS = [
     "source_relative_path", "source_absolute_path", "destination_relative_path",
     "destination_absolute_path", "path_role", "size", "expected_mtime_ns", "expected_inode",
     "expected_device", "sha256", "byte_comparison", "identity_evidence",
+    "logical_unit_sha256",
     "selected_survivor_id", "selected_survivor_path", "reason", "associated_sidecars",
     "rollback_destination",
 ]
@@ -75,7 +76,8 @@ def main() -> None:
             destination = quarantine / destination_rel
             if destination_rel in seen_destinations or destination.exists():
                 raise RuntimeError(f"quarantine destination collision: {destination}")
-            digest = hashes.get(decision["inventory_id"], "") if role == "media" else ""
+            logical_digest = hashes.get(decision["inventory_id"], "") if role == "media" else ""
+            digest = logical_digest if role == "media" and len(media) == 1 else ""
             row_id = "Q-" + hashlib.sha256(f"{decision['inventory_id']}\0{rel}\0{destination_rel}".encode()).hexdigest()[:16].upper()
             rows.append({
                 "row_id": row_id, "operation_id": OPERATION_ID,
@@ -85,6 +87,7 @@ def main() -> None:
                 "destination_absolute_path": str(destination), "path_role": role, "size": info.st_size,
                 "expected_mtime_ns": info.st_mtime_ns, "expected_inode": info.st_ino,
                 "expected_device": info.st_dev, "sha256": digest,
+                "logical_unit_sha256": logical_digest,
                 "byte_comparison": "equal" if decision["relationship"] == "byte-identical extra copy" else "not applicable",
                 "identity_evidence": decision["movie_identity"],
                 "selected_survivor_id": decision["selected_survivor_id"],
@@ -94,12 +97,25 @@ def main() -> None:
             seen_sources.add(rel)
             seen_destinations.add(destination_rel)
 
+    survivor_rows = []
+    for survivor_id in sorted({row["selected_survivor_id"] for row in decisions}):
+        unit = inventory[survivor_id]
+        media = [unit["primary_media_path"]] + [p for p in unit.get("additional_media_paths", "").split(";") if p]
+        for rel in media:
+            path = source / rel
+            info = path.stat()
+            survivor_rows.append({
+                "inventory_id": survivor_id, "relative_path": rel, "size": info.st_size,
+                "mtime_ns": info.st_mtime_ns, "device": info.st_dev, "inode": info.st_ino,
+                "sha256": hashes.get(survivor_id, "") if len(media) == 1 else "",
+            })
     manifest = {
         "schema_version": 1, "manifest_kind": "duplicate-quarantine",
         "operation_id": OPERATION_ID, "source_root": str(source), "source_device": source.stat().st_dev,
         "quarantine_root": str(quarantine), "quarantine_device": quarantine.stat().st_dev,
         "quarantine_classes": {name: str(path) for name, path in sorted(classes.items())},
-        "row_count": len(rows), "total_bytes": sum(int(row["size"]) for row in rows), "rows": rows,
+        "row_count": len(rows), "total_bytes": sum(int(row["size"]) for row in rows),
+        "survivors": survivor_rows, "rows": rows,
     }
     atomic_json(args.output_json, manifest)
     atomic_csv(args.output_csv, CSV_FIELDS, rows)

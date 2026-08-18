@@ -69,11 +69,28 @@ def validate_row_paths(row: dict[str, Any], source_root: Path, quarantine_root: 
     return source, destination
 
 
-def validate_survivors(rows: list[dict[str, Any]], source_root: Path) -> None:
-    for relative in sorted({row["selected_survivor_path"] for row in rows}):
-        survivor = source_root / safe_relative(relative)
+def validate_survivors(manifest: dict[str, Any], source_root: Path,
+                       survivor_id: str | None = None) -> None:
+    survivors = manifest.get("survivors", [])
+    if not survivors:
+        # Backward-compatible fixture validation; governed manifests include
+        # full member identities in the survivors collection.
+        relatives = sorted({row["selected_survivor_path"] for row in manifest["rows"]})
+        for relative in relatives:
+            survivor = source_root / safe_relative(relative)
+            if not survivor.is_file() or not os.access(survivor, os.R_OK):
+                raise RuntimeError(f"selected survivor is missing or unreadable: {relative}")
+        return
+    selected = [item for item in survivors if survivor_id is None or item["inventory_id"] == survivor_id]
+    if survivor_id is not None and not selected:
+        raise RuntimeError(f"manifest lacks selected survivor identity: {survivor_id}")
+    for item in selected:
+        survivor = source_root / safe_relative(item["relative_path"])
+        expected = {key: item[key] for key in ("size", "mtime_ns", "device", "inode")}
         if not survivor.is_file() or not os.access(survivor, os.R_OK):
-            raise RuntimeError(f"selected survivor is missing or unreadable: {relative}")
+            raise RuntimeError(f"selected survivor is missing or unreadable: {item['relative_path']}")
+        if not same_identity(path_identity(survivor), expected):
+            raise RuntimeError(f"selected survivor identity changed: {item['relative_path']}")
 
 
 def validate_pending(row: dict[str, Any], source: Path, destination: Path, verify_hash: bool) -> None:
@@ -94,7 +111,7 @@ def execute(manifest_path: Path, journal_path: Path, *, dry_run: bool, resume: b
             verify_hash: bool, stop_after: int | None) -> dict[str, Any]:
     manifest = load_manifest(manifest_path, "duplicate-quarantine")
     source_root, quarantine_root, rows = roots_and_rows(manifest)
-    validate_survivors(rows, source_root)
+    validate_survivors(manifest, source_root)
     events = read_journal(journal_path)
     completed = {event["row_id"]: event for event in events if event.get("event") == "move-complete"}
     unknown = set(completed) - {row["row_id"] for row in rows}
@@ -108,6 +125,7 @@ def execute(manifest_path: Path, journal_path: Path, *, dry_run: bool, resume: b
     moved_now = 0
     recovered = 0
     for row in rows:
+        validate_survivors(manifest, source_root, row["selected_survivor_id"])
         source, destination = validate_row_paths(row, source_root, quarantine_root)
         prior = completed.get(row["row_id"])
         if prior:

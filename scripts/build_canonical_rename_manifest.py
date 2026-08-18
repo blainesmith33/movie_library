@@ -17,6 +17,11 @@ from analyze_identity import PART_RE, codec_label, resolution_label, safe_compon
 from library_common import atomic_csv, atomic_json, movie_root, repo_root
 
 OPERATION_ID = "movie-library-canonical-rename-20260818"
+ARTWORK_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp"}
+STANDARD_ARTWORK_STEMS = {
+    "poster", "folder", "cover", "fanart", "backdrop", "landscape", "logo",
+    "clearlogo", "disc", "banner", "movie",
+}
 CSV_FIELDS = [
     "row_id", "operation_id", "inventory_id", "stable_identity", "path_role",
     "old_relative_path", "new_relative_path", "size", "expected_mtime_ns",
@@ -57,9 +62,20 @@ def main() -> None:
     identities = read_csv(args.identities)
     quarantined = {row["inventory_id"] for row in read_csv(args.decisions) if row["quarantine_class"]}
     hashes = {row["inventory_id"]: row["sha256"] for row in read_csv(args.hashes)}
+    active_folder_owners: dict[Path, set[str]] = defaultdict(set)
+    active_media_paths: set[str] = set()
+    for row in inventory_rows:
+        if row["inventory_id"] in quarantined:
+            continue
+        media = [row["primary_media_path"]] + [p for p in row.get("additional_media_paths", "").split(";") if p]
+        for rel in media:
+            active_media_paths.add(rel)
+            active_folder_owners[Path(rel).parent].add(row["inventory_id"])
 
     candidates: list[dict[str, Any]] = []
     manual: list[dict[str, str]] = []
+    manual_sidecars: list[dict[str, str]] = []
+    assigned_sources: set[str] = set()
     already_canonical = 0
     active_verified_ids: dict[str, list[str]] = defaultdict(list)
     for identity in identities:
@@ -103,8 +119,38 @@ def main() -> None:
                 suffix = sidecar_suffix(Path(rel), media_paths)
                 target = f"{folder}/{safe_component(f'{title} ({year})')}{suffix}"
                 planned_for_unit.append((rel, target, "associated_sidecar"))
+        known_sidecars = {old for old, _, role in planned_for_unit if role == "associated_sidecar"}
+        for directory in sorted({path.parent for path in media_paths}, key=lambda value: value.as_posix()):
+            if active_folder_owners.get(directory) != {inventory_id}:
+                continue
+            for path in sorted((root / directory).iterdir(), key=lambda value: value.name.casefold()):
+                if not path.is_file():
+                    continue
+                rel = path.relative_to(root).as_posix()
+                if rel in active_media_paths or rel in known_sidecars:
+                    continue
+                stem = path.stem.casefold()
+                same_stem = any(path.stem == media.stem or path.name.startswith(media.stem + ".") for media in media_paths)
+                if same_stem:
+                    suffix = sidecar_suffix(Path(rel), media_paths)
+                    target = f"{folder}/{safe_component(f'{title} ({year})')}{suffix}"
+                    planned_for_unit.append((rel, target, "associated_sidecar"))
+                    known_sidecars.add(rel)
+                elif path.suffix.casefold() in ARTWORK_EXTENSIONS and stem in STANDARD_ARTWORK_STEMS:
+                    marker = "" if stem == "movie" else f"-{safe_component(path.stem)}"
+                    target = f"{folder}/{safe_component(f'{title} ({year})')}{marker}{path.suffix}"
+                    planned_for_unit.append((rel, target, "associated_sidecar"))
+                    known_sidecars.add(rel)
+                else:
+                    manual_sidecars.append({
+                        "inventory_id": inventory_id, "path": rel,
+                        "reason": "file in a single-unit movie folder is not a reliably recognized sidecar",
+                    })
 
         for old_rel, new_rel, role in planned_for_unit:
+            if old_rel in assigned_sources:
+                raise RuntimeError(f"source assigned to multiple canonical rows: {old_rel}")
+            assigned_sources.add(old_rel)
             old_path = root / old_rel
             if not old_path.is_file() or not os.access(old_path, os.R_OK):
                 raise RuntimeError(f"active verified source missing/unreadable: {old_rel}")
@@ -175,7 +221,8 @@ def main() -> None:
         "schema_version": 1, "manifest_kind": "canonical-rename", "operation_id": OPERATION_ID,
         "source_root": str(root), "source_device": root.stat().st_dev,
         "row_count": len(executable), "total_bytes": sum(int(row["size"]) for row in executable),
-        "already_canonical": already_canonical, "manual_review": manual, "blockers": blockers,
+        "already_canonical": already_canonical, "manual_review": manual,
+        "manual_sidecars": manual_sidecars, "blockers": blockers,
         "cleanup_directories": cleanup, "rows": executable,
     }
     atomic_json(args.output_json, manifest)

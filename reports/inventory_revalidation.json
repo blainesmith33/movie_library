@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "source": {
+    "runtime_path": "/run/media/deck/20_TB/media_library/movies",
+    "device": 2050,
+    "inode": 7256,
+    "readable": true,
+    "writable": false,
+    "mount": {
+      "target": "/run/media/deck/20_TB",
+      "source": "/dev/sda2",
+      "fstype": "exfat",
+      "options": "ro,nosuid,nodev,relatime,uid=1000,gid=1000,fmask=0022,dmask=0022,iocharset=utf8,errors=remount-ro",
+      "maj:min": "8:2"
+    },
+    "directly_mounted": true,
+    "mount_read_only": true
+  },
+  "committed_inputs": {
+    "inventory_path": "inventory/movie_inventory.csv",
+    "inventory_sha256": "0f12b848474cfc4acdd25b8a6c8c93a2220cd3dc1e29b142fc9b918978fbfe53",
+    "identity_path": "inventory/movie_identity_verification.csv",
+    "identity_sha256": "1f0bbf2d65d6dd4fc41fe21374a716a92d652dca1101e45284664a58b71056e9"
+  },
+  "inventory": {
+    "movie_units": 2536,
+    "expected_media_paths": 2551,
+    "expected_logical_bytes": 6731019618952,
+    "actual_probable_media_paths": 2551,
+    "explicit_extras": 0,
+    "missing": [],
+    "unexpected": [],
+    "unreadable": [],
+    "size_mismatches": [],
+    "zero_byte_units": [
+      {
+        "inventory_id": "MOV-90800F047A86",
+        "primary_media_path": "Blast_From_The_Past_1999_PG-13/Blast_From_The_Past_1999_PG-13.mkv"
+      },
+      {
+        "inventory_id": "MOV-2881EAAF9408",
+        "primary_media_path": "Flushed_Away_2006_PG (1)/Flushed Away (2006).mp4"
+      },
+      {
+        "inventory_id": "MOV-347A57F6A396",
+        "primary_media_path": "Thank You for Smoking (2005)/Thank You for Smoking (2005).mp4"
+      },
+      {
+        "inventory_id": "MOV-3E77ED6FFCAD",
+        "primary_media_path": "Veteran, The (2011)/Veteran, The (2011).mkv"
+      }
+    ]
+  },
+  "result": "match"
+}

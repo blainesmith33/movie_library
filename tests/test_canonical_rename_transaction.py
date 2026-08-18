@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 import subprocess
 import sys
@@ -11,6 +12,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 APPLY = REPO / "scripts/apply_canonical_renames.py"
 ROLLBACK = REPO / "scripts/rollback_canonical_renames.py"
+BUILDER = REPO / "scripts/build_canonical_rename_manifest.py"
+
+
+def write_csv(path: Path, fields: list[str], rows: list[dict[str, object]]) -> None:
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 class CanonicalRenameTransactionTests(unittest.TestCase):
@@ -91,6 +100,52 @@ class CanonicalRenameTransactionTests(unittest.TestCase):
                                     capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(occupied.read_bytes(), b"preserve")
+
+    def test_builder_includes_reliable_artwork_and_reports_unknown_sidecar(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            root = base / "movies"
+            folder = root / "Old Name"
+            folder.mkdir(parents=True)
+            (folder / "Movie.mkv").write_bytes(b"movie")
+            (folder / "Movie.en.srt").write_text("subtitle", encoding="utf-8")
+            (folder / "poster.jpg").write_bytes(b"art")
+            (folder / "notes.txt").write_text("unknown", encoding="utf-8")
+            inventory = base / "inventory.csv"
+            write_csv(inventory, [
+                "inventory_id", "primary_media_path", "additional_media_paths", "subtitle_paths",
+                "local_metadata_paths", "resolution", "video_codec", "edition_indicators",
+            ], [{
+                "inventory_id": "MOV-1", "primary_media_path": "Old Name/Movie.mkv",
+                "additional_media_paths": "", "subtitle_paths": "Old Name/Movie.en.srt",
+                "local_metadata_paths": "", "resolution": "1920x1080", "video_codec": "h264",
+                "edition_indicators": "",
+            }])
+            identities = base / "identities.csv"
+            write_csv(identities, [
+                "inventory_id", "primary_media_path", "identity_status", "imdb_id", "official_title", "official_year",
+            ], [{"inventory_id": "MOV-1", "primary_media_path": "Old Name/Movie.mkv",
+                 "identity_status": "verified", "imdb_id": "tt1", "official_title": "Official Movie",
+                 "official_year": "2000"}])
+            decisions = base / "decisions.csv"
+            write_csv(decisions, ["inventory_id", "quarantine_class"],
+                      [{"inventory_id": "MOV-1", "quarantine_class": ""}])
+            hashes = base / "hashes.csv"
+            write_csv(hashes, ["inventory_id", "sha256"], [{"inventory_id": "MOV-1", "sha256": ""}])
+            output_json = base / "rename.json"
+            output_csv = base / "rename.csv"
+            result = subprocess.run([
+                sys.executable, str(BUILDER), "--source-root", str(root), "--inventory", str(inventory),
+                "--identities", str(identities), "--decisions", str(decisions), "--hashes", str(hashes),
+                "--output-json", str(output_json), "--output-csv", str(output_csv),
+            ], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            manifest = json.loads(output_json.read_text(encoding="utf-8"))
+            destinations = {row["new_relative_path"] for row in manifest["rows"]}
+            self.assertIn("Official Movie (2000)/Official Movie (2000) [1080p] [H.264].mkv", destinations)
+            self.assertIn("Official Movie (2000)/Official Movie (2000).en.srt", destinations)
+            self.assertIn("Official Movie (2000)/Official Movie (2000)-poster.jpg", destinations)
+            self.assertEqual(manifest["manual_sidecars"][0]["path"], "Old Name/notes.txt")
 
 
 if __name__ == "__main__":
