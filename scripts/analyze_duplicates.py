@@ -601,14 +601,16 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 state = empty_state(source, fingerprint, identities)
                 store.save(state)
 
-            for unit in sorted(candidates, key=lambda u: (u.logical_size, u.primary_path)):
-                if unit.inventory_id in state["hash_results"]:
-                    continue
-                print(f"hash {unit.inventory_id} {unit.logical_size} {unit.primary_path}", flush=True)
-                hash_unit(root, unit, state, store, args.chunk_size, stop, args.stop_after_bytes,
-                          args.chunk_delay)
-
             for size in sorted(candidates_by_size):
+                # Complete and confirm one size group at a time. This preserves
+                # deterministic ordering while allowing immediate comparisons
+                # to reuse recently read filesystem cache.
+                for unit in sorted(candidates_by_size[size], key=lambda u: u.primary_path):
+                    if unit.inventory_id in state["hash_results"]:
+                        continue
+                    print(f"hash {unit.inventory_id} {unit.logical_size} {unit.primary_path}", flush=True)
+                    hash_unit(root, unit, state, store, args.chunk_size, stop, args.stop_after_bytes,
+                              args.chunk_delay)
                 by_hash: dict[str, list[Unit]] = defaultdict(list)
                 for unit in candidates_by_size[size]:
                     by_hash[state["hash_results"][unit.inventory_id]].append(unit)
