@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TASK-0001A duplicate quarantine manifest",
+  "type": "object",
+  "required": ["schema_version", "manifest_kind", "operation_id", "source_root", "quarantine_root", "rows"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "manifest_kind": {"const": "duplicate-quarantine"},
+    "operation_id": {"type": "string", "minLength": 1},
+    "source_root": {"type": "string", "minLength": 1},
+    "quarantine_root": {"type": "string", "minLength": 1},
+    "source_device": {"type": "integer"},
+    "quarantine_device": {"type": "integer"},
+    "row_count": {"type": "integer", "minimum": 0},
+    "total_bytes": {"type": "integer", "minimum": 0},
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "row_id", "operation_id", "quarantine_class", "inventory_id", "movie_identity",
+          "source_relative_path", "source_absolute_path", "destination_relative_path",
+          "destination_absolute_path", "path_role", "size", "expected_mtime_ns",
+          "expected_inode", "expected_device", "selected_survivor_id", "selected_survivor_path",
+          "reason", "rollback_destination"
+        ],
+        "properties": {
+          "quarantine_class": {"enum": ["Safe_To_Delete", "Keep_For_Later"]},
+          "path_role": {"enum": ["media", "associated_sidecar"]},
+          "size": {"type": "integer", "minimum": 0},
+          "sha256": {"type": "string", "pattern": "^$|^[0-9a-f]{64}$"}
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

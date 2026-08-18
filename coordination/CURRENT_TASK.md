@@ -1,7 +1,7 @@
 # Current Task
 
 - **Task ID:** TASK-0001A
-- **Status:** authorized-ready-to-resume-via-gacp
+- **Status:** in-progress-checkpointed-duplicate-analysis
 - **Execution owner:** Local Codex
 - **Review owners:** ChatGPT and Blaine
 - **Project repository:** `blainesmith33/movie_library`

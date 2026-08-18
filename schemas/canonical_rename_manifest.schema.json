@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TASK-0001A canonical rename manifest",
+  "type": "object",
+  "required": ["schema_version", "manifest_kind", "operation_id", "source_root", "rows", "blockers"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "manifest_kind": {"const": "canonical-rename"},
+    "operation_id": {"type": "string", "minLength": 1},
+    "source_root": {"type": "string", "minLength": 1},
+    "source_device": {"type": "integer"},
+    "blockers": {"type": "array"},
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "row_id", "inventory_id", "stable_identity", "path_role", "old_relative_path",
+          "new_relative_path", "size", "expected_mtime_ns", "expected_device", "expected_inode",
+          "verified_title", "verified_year", "collision_status", "rollback_path"
+        ],
+        "properties": {
+          "path_role": {"enum": ["media", "associated_sidecar"]},
+          "collision_status": {"const": "clear"},
+          "size": {"type": "integer", "minimum": 0},
+          "sha256": {"type": "string", "pattern": "^$|^[0-9a-f]{64}$"}
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}
