@@ -165,6 +165,28 @@ class DuplicateAnalyzerTests(unittest.TestCase):
             )
             self.assertEqual(resumed.returncode, 0, resumed.stderr)
 
+    def test_exact_bytes_with_conflicting_provider_ids_override_automatic_actions(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            source, inventory, identities, _ = self.fixture(base)
+            with identities.open(encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+                fields = list(rows[0])
+            rows[1]["imdb_id"] = "tt0000002"
+            write_csv(identities, fields, rows)
+            output = base / "out"
+            result = subprocess.run(self.command(source, inventory, identities, output, base / "checkpoint.json"),
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with (output / "analysis/same_movie_distinct_versions.csv").open(encoding="utf-8", newline="") as handle:
+                decisions = list(csv.DictReader(handle))
+            affected = {"MOV-1", "MOV-2"}
+            self.assertFalse(affected & {row["inventory_id"] for row in decisions})
+            with (output / "analysis/manual_duplicate_review.csv").open(encoding="utf-8", newline="") as handle:
+                manual = list(csv.DictReader(handle))
+            conflict_rows = [row for row in manual if "conflict with multiple verified provider identities" in row["reason"]]
+            self.assertEqual({row["inventory_id"] for row in conflict_rows}, affected)
+
 
 if __name__ == "__main__":
     unittest.main()

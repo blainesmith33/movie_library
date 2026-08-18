@@ -463,9 +463,9 @@ def export_outputs(output_root: Path, all_units: list[Unit], candidates_by_size:
                 "selection_reason": "nonzero/readable probe evidence, provider-runtime fit, resolution, edition, codec, sidecars, size, canonical path, lexical tie-break",
             })
 
-    # Exact groups without a confirmed repeated provider identity still safely
-    # identify redundant bytes; their group's selected survivor remains active.
-    represented = {r["inventory_id"] for r in version_rows}
+    # Any exact-byte group carrying multiple verified provider identities is an
+    # identity contradiction. It overrides otherwise automatic provider-group
+    # decisions for every affected row and requires manual review.
     verified_provider_for = {
         row["inventory_id"]: row.get("imdb_id", "")
         for row in identity_rows if row.get("identity_status") == "verified"
@@ -476,6 +476,19 @@ def export_outputs(output_root: Path, all_units: list[Unit], candidates_by_size:
         providers = {verified_provider_for.get(inventory_id, "") for inventory_id in group_ids} - {""}
         if len(providers) > 1:
             exact_conflicts.append((group, providers))
+    conflict_ids = {
+        inventory_id
+        for group, _ in exact_conflicts
+        for inventory_id in [group["survivor"]["inventory_id"]] + [item["inventory_id"] for item in group["duplicates"]]
+    }
+    version_rows = [row for row in version_rows if row["inventory_id"] not in conflict_ids]
+
+    # Exact groups without a conflicting provider identity still safely
+    # identify redundant bytes; their group's selected survivor remains active.
+    represented = {r["inventory_id"] for r in version_rows}
+    for group in groups_json:
+        group_ids = [group["survivor"]["inventory_id"]] + [item["inventory_id"] for item in group["duplicates"]]
+        if any(inventory_id in conflict_ids for inventory_id in group_ids):
             continue
         survivor_id = group["survivor"]["inventory_id"]
         for item in group["duplicates"]:
