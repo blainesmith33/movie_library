@@ -53,6 +53,7 @@ def main() -> None:
     parser.add_argument("--identities", type=Path, default=repo_root() / "inventory/movie_identity_verification.csv")
     parser.add_argument("--decisions", type=Path, default=repo_root() / "analysis/same_movie_distinct_versions.csv")
     parser.add_argument("--hashes", type=Path, default=repo_root() / "analysis/exact_duplicate_hashes.csv")
+    parser.add_argument("--manual-duplicates", type=Path, default=repo_root() / "analysis/manual_duplicate_review.csv")
     parser.add_argument("--output-json", type=Path, default=repo_root() / "plans/canonical_rename_manifest.json")
     parser.add_argument("--output-csv", type=Path, default=repo_root() / "plans/canonical_rename_manifest.csv")
     args = parser.parse_args()
@@ -62,6 +63,9 @@ def main() -> None:
     identities = read_csv(args.identities)
     quarantined = {row["inventory_id"] for row in read_csv(args.decisions) if row["quarantine_class"]}
     hashes = {row["inventory_id"]: row["sha256"] for row in read_csv(args.hashes)}
+    manual_duplicate_rows = read_csv(args.manual_duplicates)
+    manual_duplicate_ids = {row["inventory_id"] for row in manual_duplicate_rows}
+    manual_duplicate_reason = {row["inventory_id"]: row["reason"] for row in manual_duplicate_rows}
     active_folder_owners: dict[Path, set[str]] = defaultdict(set)
     active_media_paths: set[str] = set()
     for row in inventory_rows:
@@ -81,6 +85,10 @@ def main() -> None:
     for identity in identities:
         inventory_id = identity["inventory_id"]
         if inventory_id in quarantined:
+            continue
+        if inventory_id in manual_duplicate_ids:
+            manual.append({"inventory_id": inventory_id, "path": identity["primary_media_path"],
+                           "reason": manual_duplicate_reason[inventory_id]})
             continue
         if identity["identity_status"] != "verified" or not identity["imdb_id"]:
             manual.append({"inventory_id": inventory_id, "path": identity["primary_media_path"],

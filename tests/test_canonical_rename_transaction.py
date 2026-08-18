@@ -132,11 +132,14 @@ class CanonicalRenameTransactionTests(unittest.TestCase):
                       [{"inventory_id": "MOV-1", "quarantine_class": ""}])
             hashes = base / "hashes.csv"
             write_csv(hashes, ["inventory_id", "sha256"], [{"inventory_id": "MOV-1", "sha256": ""}])
+            manual_duplicates = base / "manual.csv"
+            write_csv(manual_duplicates, ["inventory_id", "reason"], [])
             output_json = base / "rename.json"
             output_csv = base / "rename.csv"
             result = subprocess.run([
                 sys.executable, str(BUILDER), "--source-root", str(root), "--inventory", str(inventory),
                 "--identities", str(identities), "--decisions", str(decisions), "--hashes", str(hashes),
+                "--manual-duplicates", str(manual_duplicates),
                 "--output-json", str(output_json), "--output-csv", str(output_csv),
             ], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
