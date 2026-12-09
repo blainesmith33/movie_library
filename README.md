@@ -26,8 +26,9 @@ python3 scripts/analyze_duplicates.py --resume
 python3 scripts/analyze_identity.py \
   --imdb-basics .work/imdb/title.basics.tsv.gz \
   --imdb-ratings .work/imdb/title.ratings.tsv.gz
-python3 scripts/build_drama_shortlist.py
 ```
+
+The previously listed `build_drama_shortlist.py` is not tracked in this branch and is not part of the reproducible commands above.
 
 All long operations use `.work/task0001.sqlite` and can be restarted. The
 scanner skips unchanged, successfully probed files; hashing skips stored
